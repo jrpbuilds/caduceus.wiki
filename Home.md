@@ -1,53 +1,70 @@
 # Caduceus
 
-Caduceus is a Hermes Agent plugin daemon that watches your
-watched GitHub repositories, claims issues, dispatches
-workers, and finalises the result — commit, push, pull
-request, comment — with durable checkpoints at every step.
-A crash mid-work resumes from the last checkpoint instead
-of re-running side effects.
+Caduceus is a Hermes Agent plugin that runs the boring half of
+GitHub issue automation so you don't have to.
 
-The daemon is one Rust binary, one Python bridge, one
-Hermes plugin. It is small on purpose: the supervisor
-contract is the design, not a framework.
+Here's the deal: your Hermes agent is great at *thinking* — at
+reading an issue, figuring out what's wrong, and writing the
+fix. What it's not great at is *choreography* — noticing the
+issue exists, claiming it before anyone else does, running the
+worker without letting it hang forever, pushing the branch,
+opening the PR, and remembering where it was when the machine
+crashed halfway through.
+
+That's Caduceus. It's the choreographer. Your agent does the
+thinking; Caduceus does the paperwork.
+
+Concretely, Caduceus:
+
+- **Polls your watched repositories** for issues wearing the
+  trigger labels (by default `🤖 auto-fix` for code tickets,
+  `🤖 auto-fix-investigate` for investigations).
+- **Claims issues one at a time** — a single repository never
+  runs two workers at once, and a bounded number run in
+  parallel per tick.
+- **Runs your worker** — your script, with a hard timeout,
+  its stdout/stderr captured, and no GitHub credential in its
+  environment, ever.
+- **Sees the job through** — commit, push, pull request,
+  comment, close-detect. Every step is checkpointed *before*
+  it happens, so a crash mid-PR resumes from the last
+  checkpoint instead of re-running side effects and
+  double-posting.
+
+It's one Rust binary plus one Python bridge. It is small on
+purpose: the supervisor contract is the design, not a
+framework. Your worker is a black box that reads a few
+`CADUCEUS_*` environment variables and exits with a code.
 
 ## The one rule
 
-**Never edit daemon state, claim files, or transcripts
-directly.** State recovery has its own page — follow it
-when something is corrupt or wedged:
+**Never edit Caduceus's state files, claim files, or
+transcripts by hand.** Not `state.json`, not `state.db`, not
+the `.corrupt` markers, not the run logs. The daemon's
+crash-safety guarantees only hold for the programmatic API —
+the moment you hand-edit a state file, you're on your own.
 
-- [State Recovery](State-Recovery) — corruption, migration,
-  queue reset, lock cleanup
+If something is corrupt or wedged, there's a recovery path
+that *doesn't* involve poking files: [State Recovery](State-Recovery).
 
-## The manual
+## Start here
 
-Pick the page that matches what you're trying to do:
+- **[Installation](Installation)** — get it running on your
+  Hermes in about five minutes.
+- **[Configuration](Configuration)** — the settings that
+  actually matter.
+- **[The Bridge](The-Bridge)** — make the worker yours.
+- **[Troubleshooting](Troubleshooting)** — something broke;
+  here's the fix.
+- **[FAQ](FAQ)** — the questions everyone asks.
 
-- [Installation](Installation) — install on a new host
-  (Hermes plugin path or standalone)
-- [Configuration](Configuration) — the full config schema
-- [The Bridge](The-Bridge) — write or modify
-  `worker-bridge.py`
-- [Architecture](Architecture) — internal design
-- [Plugin Lifecycle](Plugin-Lifecycle) — the Hermes plugin
-  lifecycle
-- [Hermes Integration](Hermes-Integration) — cron, gateway,
-  slash commands
-- [CI](CI) — the GitHub Actions matrix and required-check
-  contract
-- [Troubleshooting](Troubleshooting) — something broke
-- [FAQ](FAQ) — common questions
-- [Public Voice](Public-Voice) — the public-voice rule
+## What Caduceus is not
 
-The migration procedure for replacing a prior install is in
-the repository [README](https://github.com/barkley-assistant/caduceus#readme).
-Operators with an outage should not have to navigate a docs
-tree.
-
-## Contributing
-
-Contributor guidance lives in the repository:
-[AGENTS.md](https://github.com/barkley-assistant/caduceus/blob/main/AGENTS.md),
-[CONTRIBUTING.md](https://github.com/barkley-assistant/caduceus/blob/main/CONTRIBUTING.md),
-and the [README](https://github.com/barkley-assistant/caduceus#readme).
+- **Not an agent.** It doesn't read issues, plan fixes, or
+  write code. That's your worker's job — Caduceus just makes
+  sure the job runs and lands.
+- **Not a GitHub Actions replacement.** It doesn't build,
+  test, or deploy. It automates the issue → PR loop on the
+  repos you point it at.
+- **Not a cloud service.** It runs on your machine, next to
+  your Hermes, with your token. Your data stays yours.

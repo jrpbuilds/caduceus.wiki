@@ -1,213 +1,167 @@
 # Troubleshooting
 
-The symptom → diagnosis → fix table. The structure is
-"what the operator sees" first, "what's actually wrong"
-second, "what to do about it" third. The daemon's own
-log file (`<state_dir>/processor.log`) is the
-authoritative source for what happened; `caduceus status
---json` is the authoritative source for what the daemon
-thinks is happening.
+Symptom first, cause second, fix third. The daemon's log
+(`<state_dir>/processor.log`) is the authoritative record of
+what happened; `caduceus status --json` is the authoritative
+record of what the daemon thinks is happening now. Start
+with those two and you'll answer most questions yourself.
 
-## Installation
+## Install problems
 
-### `hermes caduceus setup` fails with "rustc not found"
+**`hermes caduceus setup` fails with "rustc not found"**
 
-Rust isn't on the path that Hermes's plugin subprocess
-sees. Install rustup (`https://rustup.rs/`), ensure
-`~/.cargo/bin` is on `PATH` for the user that runs the
-plugin, and rerun setup.
+Rust isn't on the PATH Hermes's subprocess sees. Install
+rustup, make sure `~/.cargo/bin` is on PATH for the user
+running the plugin, rerun setup.
 
-### `hermes caduceus setup` fails with "rustc does not meet the minimum version"
+**`setup` fails with "rustc does not meet the minimum
+version"**
 
-The installed Rust toolchain does not satisfy the project's
-`Cargo.toml` `rust-version` field. Install a compatible toolchain
-via `rustup` and rerun setup.
+The installed toolchain is older than the pinned Rust
+version. `rustup update`, rerun setup.
 
-### `hermes caduceus setup` fails with "Cargo.lock would need updates"
+**`setup` fails with "Cargo.lock would need updates"**
 
-The daemon is built with `--locked`, so `Cargo.lock`
-cannot be modified by setup. This is on purpose. If
-`Cargo.lock` needs updating, run `cargo update` locally,
-commit the result as a `build(deps): …` commit, and
-rerun setup.
+The daemon builds with `--locked`, so setup refuses to
+modify the lockfile — on purpose. Run `cargo update`
+locally, commit the lockfile change, rerun setup.
 
-<h3>
-Standalone install: `caduceus run` exits 1 with "worker_command is required for
-standalone"
-</h3>
+**Standalone: `caduceus run` exits 1 with "worker_command
+is required for standalone"**
 
-Standalone installs must set `worker_command`
-explicitly; the daemon refuses to start without it.
-Add it to your config under the `caduceus:` section;
-see `configuration.md`.
+You skipped the one mandatory config field. Set
+`worker_command` under the `caduceus:` section (see
+[Configuration](Configuration)).
 
-## Runtime
+## Runtime problems
 
-### `caduceus status` reports `state_corrupt: true`
+**`caduceus status` reports `state_corrupt: true`**
 
-`<state_dir>/state.json` (or `state_meta.json`) failed
-validation. **Do not edit the file in place.** See
-`state-recovery.md` for the recovery procedure.
+`state.json` or `state_meta.json` failed validation. **Do
+not edit the file in place.** Follow [State
+Recovery](State-Recovery).
 
-### `caduceus status` reports `last_http_status: 401`
+**`status` reports `last_http_status: 401`**
 
-The GitHub token is invalid or does not have the
-required permissions. Check `<state_dir>/processor.log`
-for the exact error. Confirm:
+The GitHub token is invalid, expired, or missing
+permissions. Check the log for the exact error, then
+confirm the token exists and carries `Metadata: read`,
+`Contents: read/write`, `Issues: read/write`,
+`Pull requests: read/write`.
 
-- `CADUCEUS_GITHUB_TOKEN` / `GITHUB_TOKEN` /
-  `gh auth token` is set.
-- The token has `Metadata: read`, `Contents: read/write`,
-  `Issues: read/write`, `Pull requests: read/write`.
-- The token has not expired.
+**`status` reports `next_allowed_poll_at` in the future**
 
-### `caduceus status` reports `next_allowed_poll_at` is in the future
+GitHub rate-limited the daemon. It respects
+`X-RateLimit-Reset` and won't poll until then. This is
+correct behaviour — don't bypass it, and don't file a bug
+about it.
 
-GitHub rate-limited the daemon. The daemon respects
-`X-RateLimit-Reset` and will not poll before then.
-This is correct behaviour; do not bypass it.
+**Cron fires but `caduceus run` exits 1 with "another tick
+holds daemon.lock"**
 
-### Cron fires but `caduceus run` exits 1 with "another tick holds daemon.lock"
+That message is normally exit 0 (a concurrent tick — fine).
+Exit 1 means the lock acquisition itself failed: filesystem
+permissions, weird ownership, that sort of thing. Check
+`<state_dir>` is mode 0700 and owned by the user cron runs
+as.
 
-This is `SkippedConcurrent`, which is exit 0 normally.
-Exit 1 with this message means the daemon-side lock
-acquisition itself failed (filesystem permissions,
-etc.). Check that `<state_dir>` is mode 0700 and owned
-by the cron-running user.
+**A worker hangs and never finishes**
 
-### A worker hangs and never finishes
+The supervisor enforces `worker_timeout_seconds` with
+SIGTERM → SIGKILL and a grace window. Check
+`<state_dir>/runs/<run_id>.log` for the transcript and the
+daemon log for the timeout line. If it times out
+consistently, either the harness is genuinely slow for that
+issue (raise the timeout) or it's hanging itself (run the
+bridge manually in the worktree and watch).
 
-The Rust supervisor enforces `worker_timeout_seconds`.
-Timed-out workers get SIGTERM, then SIGKILL after a
-short grace period. Check `<state_dir>/runs/<run_id>.log`
-for the bridge's transcript, and the daemon's log for
-the timeout line.
+**An issue never gets claimed**
 
-If the timeout fires consistently, either the harness
-is genuinely too slow for the issue (raise
-`worker_timeout_seconds`), or the harness is hanging
-itself (debug with `worker-bridge.py` invoked manually
-in the worktree).
+Claiming is gated by cadence (`poll_interval_seconds`),
+eligibility (`next_attempt_at`), and phase. The useful
+`status --json` fields: `next_head` (oldest queued issue),
+`next_head_earliest_eligibility` (when it's claimable), and
+the `phases.*` counts. If `phases.queued` is non-zero but
+`next_head` is null, the queue is malformed — file a bug
+with the JSON.
 
-### An issue never gets claimed
+**An issue claims repeatedly and fails with the same error**
 
-The daemon's polling cadence (`poll_interval_seconds`)
-plus the per-issue eligibility check (`next_attempt_at
-<= now`) plus the issue's current phase all gate
-claiming. The relevant fields in
-`caduceus status --json`:
+That's the retry budget doing its job — after
+`max_retries_per_issue` worker failures the issue goes
+`Failed`. Read the transcript and understand the failure
+before resetting anything. `caduceus queue reset
+owner/repo#number --dry-run` shows what a reset would do
+without doing it.
 
-- `next_head` — the oldest queued issue.
-- `next_head_earliest_eligibility` — when that issue
-  is claimable.
-- `phases.<phase>` counts — if `phases.done` is high
-  and `phases.queued` is zero, you have nothing to
-  claim.
+**`caduceus queue reset` fails with "entry is `Failed`"**
 
-If `phases.queued` is non-zero and `next_head` is
-null, the queue is malformed; file a bug with the
-JSON output.
+That's... the point. Reset exists to move terminal entries
+back to `Queued`. It works on `Failed` entries — the error
+you're seeing is the daemon refusing to reset an entry
+that's still actively claimed or not terminal. Check
+`phases.failed` and the issue's `last_error`.
 
-### An issue gets claimed repeatedly and always fails with the same error
+## The worker
 
-The retry budget (`max_retries_per_issue`) caps worker
-failures. After three worker-attributable failures, the
-issue is `Failed`. Investigate the transcript; do not
-just reset the queue and re-queue it without
-understanding the failure.
-`caduceus queue reset owner/repo#number --dry-run`
-shows what would change without applying.
+**Bridge exits 2 with "missing required env var"**
 
-### `caduceus queue reset owner/repo#number` fails with "entry is `Failed`"
+The daemon didn't pass one of the `CADUCEUS_*` vars it
+should. Check `status` for daemon-side errors and the log
+for env-related lines. If the variable genuinely isn't
+arriving, that's a bug — file it with the status JSON.
 
-That is the correct behaviour. Reset moves a terminal
-entry back to `Queued`. Check `phases.failed` and the
-issue's `last_error`; if you genuinely want to retry
-it, `caduceus queue reset owner/repo#number` works on
-`Failed` entries too. The `--dry-run` flag previews
-the reset.
+**Bridge exits 137 (killed by signal 9)**
 
-## The Public-Voice Rule
+The hard timeout fired. Raise `worker_timeout_seconds` or
+fix the bridge to exit on its own.
 
-<h3>
-My comment was rejected for "caduceus" but my issue does not mention caduceus
-</h3>
+**`worker-result.json` is empty**
 
-The substring match is case-insensitive. A comment
-that contains the letters `c-a-d-u-c-e-u-s` in any
-case, in any order, with anything between or around
-them, matches. Check the comment text carefully;
-common false positives:
+The harness wrote zero bytes. The contract requires ≥ 1
+byte and a valid schema; have the bridge validate the file
+before exiting 0.
 
-- The bridge wrote "caduceus" into the summary by
-  mistake (the harness template included it).
-- The harness's prompt file used the daemon's name
-  and the harness echoed it back into
-  `worker-result.json`.
-- The issue's own body contained the string (the
-  daemon does not filter inbound text, only
-  outbound).
+## The cron
 
-Override the default list if your case is
-legitimate, or fix the bridge to not include the
-daemon's name in outbound text.
+**Cron fires but nothing happens**
 
-## The Cron
+Check `<state_dir>/processor.log`. If the daemon exits 0
+with no log entries, the wrapper script is invoking the
+wrong binary or the wrong args — recheck what
+`hermes caduceus cron-install` generated.
 
-### Cron fires but nothing happens
+**Cron never fires**
 
-Check `<state_dir>/processor.log`. If the daemon is
-silently exiting 0 with no log entries, your wrapper
-script may be invoking the wrong binary path or with
-the wrong args. Recheck `hermes caduceus cron-install`
-output.
+The Hermes gateway is down, or your managed cron provider
+is inactive. Caduceus doesn't own cron delivery; the
+gateway does.
 
-### Cron never fires
+**I want a different cadence than every 2 minutes**
 
-The Hermes gateway is down, or your managed cron
-provider is not active. Caduceus does not own cron
-delivery; the gateway does.
+`poll_interval_seconds` is the *minimum* cadence — cron can
+fire faster and the daemon gates. To actually slow it down,
+edit the cron job's interval. There's no Hermes-side knob
+for this without re-running `cron-install` against a
+different interval.
 
-### I want a different cadence than every 2 minutes
+## The public-voice rule
 
-The daemon's `poll_interval_seconds` is the minimum
-cadence; cron can fire faster and the daemon will gate
-through the cadence gate. To actually slow cron down,
-edit the cron job to fire every N minutes instead of
-2. There is no Hermes-side knob for this without
-re-running `cron-install` against a different interval.
+**My comment got rejected for "caduceus" and my issue
+doesn't mention it**
 
-## The Worker
+The match is a case-insensitive substring — `caduceus` in
+any case, anywhere in the text, trips it. Common culprits:
+the bridge template wrote the daemon's name into the
+summary, the harness echoed a prompt file that used the
+name, or the issue body contained it (the daemon only
+filters *outbound* text). Fix the bridge or override the
+list; don't fight the rule.
 
-### The bridge exits 2 with "missing required env var"
+## Getting help
 
-The daemon isn't passing one of the `CADUCEUS_*` vars.
-Check `caduceus status` for daemon-side errors; check
-`<state_dir>/processor.log` for env-var-related issues.
-
-### The bridge exits 137 (signal 9)
-
-The daemon's hard timeout fired. Either raise
-`worker_timeout_seconds` or fix the bridge to exit on
-its own.
-
-### The daemon reads `worker-result.json` but it's empty
-
-The harness wrote 0 bytes. The harness contract
-requires the file to be ≥1 byte. The bridge should
-validate this before exiting 0.
-
-## Getting More Help
-
-Before filing an issue, gather:
-
-- `caduceus status --json` output.
-- `<state_dir>/processor.log` tail.
-- The affected issue's `last_error` from
-  `status --json`.
-- The bridge's transcript at
-  `<state_dir>/runs/<run_id>.log` (read-only; do not
-  delete).
-
-File at the project's GitHub issues. Do not include
-secrets.
+Before filing an issue, gather: `caduceus status --json`
+output; the `<state_dir>/processor.log` tail; the affected
+issue's `last_error`; the bridge transcript at
+`<state_dir>/runs/<run_id>.log` (read-only — don't delete
+it). File at the project's GitHub issues. No secrets.

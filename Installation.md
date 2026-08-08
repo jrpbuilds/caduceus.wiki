@@ -1,136 +1,85 @@
 # Installation
 
-The daemon has one binary (`caduceus`), one Python bridge
-(`worker-bridge.py`), and one Hermes plugin manifest
-(`plugin.yaml`). The install path differs depending on
-whether you're using Hermes Agent or running the daemon
-standalone. Both paths produce the same daemon at runtime;
-only the surrounding plumbing differs.
+Caduceus is one binary, one Python bridge, one Hermes
+plugin. There are two ways in: the Hermes plugin path (the
+one you almost certainly want) and standalone. Both end up
+running the exact same daemon — the difference is only who
+does the plumbing.
 
-## Prerequisites (Both Paths)
+## What you need first
 
-- **Rust toolchain at the pinned MSRV.** The `Cargo.toml`
-  declares `rust-version = "1.97"`. Earlier toolchains will
-  fail at the `--locked` step.
-- **Git.** The daemon shells out to Git; the project does
-  not use libgit2. SSH or a credential helper must be
-  configured for noninteractive fetch and push.
-- **Python 3.11+.** The bridge is Python; the reference
-  harness in `plugin-assets/worker-bridge.py` is Python.
-- **A GitHub account with a fine-grained Personal Access
-  Token (PAT).** GitHub App authentication with
-  installation tokens is a future feature.
+- **Hermes Agent** — v0.18.2 or newer for the plugin path.
+- **Rust** (1.97 or newer) — only needed to build the
+  binary; `setup` does this for you on the plugin path.
+- **Python 3.11+** — for the worker bridge.
+- **Git** with non-interactive credentials configured for
+  the repos you want automated. Caduceus shells out to git;
+  it doesn't reimplement it.
+- **A fine-grained GitHub PAT** — `Metadata: read`,
+  `Contents: read/write`, `Issues: read/write`,
+  `Pull requests: read/write`.
 
-## Supported Hosts
+## Path 1: Hermes plugin (recommended)
 
-Caduceus is one Rust daemon plus one Python bridge. The
-host tier table mirrors the README's front-door promise:
-
-- **Linux — tier 1.** Primary target. CI, the release
-  canary, and the installed-path proof run on Linux. Every
-  documented behaviour is exercised there.
-- **macOS — works, supported.** The supervisor and Git
-  runner are portable; macOS uses the same paths as Linux.
-  Filed regressions are accepted but not exercised in CI
-  before a release.
-- **Windows — not a target.** The supervisor relies on
-  POSIX process-tree semantics that the Windows job objects
-  do not provide. There is no support roadmap and no plan
-  to ship a Windows build. Operators who want Windows-native
-  execution should run Caduceus in WSL2.
-
-If a host is not listed here, it is not supported.
-
-## Path 1: Hermes Agent (Recommended)
-
-This is the install path most operators use. Hermes
-discovers the plugin, runs `hermes caduceus setup` for you,
-and wires up cron plus the chat status command.
+Five minutes, most of it waiting for the Rust build:
 
 ```bash
-# Hermes Agent v0.18.2 or newer
 hermes plugins install barkley-assistant/caduceus --enable
-hermes caduceus setup                 # build + seed your bridge
-hermes caduceus cron-install          # 2-min no-agent job
-hermes caduceus status                # verify
+hermes caduceus setup          # builds the binary, seeds your bridge
+hermes caduceus cron-install   # a 2-minute no-agent job
+hermes caduceus status         # confirm it's alive
 ```
 
-### What `hermes caduceus setup` Does
+What each step does:
 
-`setup` is the only command that mutates the host
-filesystem beyond installing the plugin source. It is
-idempotent.
+- **`setup`** — the only command that touches your
+  filesystem beyond the plugin source. It verifies the
+  prerequisites, builds the release binary, installs it,
+  creates the state directories, and seeds your
+  user-owned bridge at
+  `~/.hermes/caduceus/worker-bridge.py`. It's idempotent —
+  run it as many times as you like. If the shipped bridge
+  template changed since you installed, it writes a
+  sibling `.new` file and tells you; it never overwrites
+  your edits.
+- **`cron-install`** — wires up one named `caduceus`
+  no-agent cron job that runs the binary every 2 minutes.
+  Idempotent: zero matches creates, one match reuses,
+  multiple matches fails loudly. The Hermes gateway needs
+  to be running for the job to fire.
+- **`status`** — what the daemon thinks is happening:
+  queue phases, last poll, rate-limit status. `doctor`
+  does a deeper diagnostic pass and tells you what to fix.
 
-1. Verifies the Rust toolchain, Git, and Python
-   prerequisites.
-2. Runs `cargo build --release --locked
-   --manifest-path <plugin>/Cargo.toml`.
-3. Atomically installs the resulting binary as
-   `<plugin>/bin/caduceus` with mode 0755.
-4. Creates the configured state directories with mode 0700
-   (state, runs, claims, cache) under `$HERMES_HOME/caduceus-state/`
-   by default.
-5. Seeds the user-owned bridge at
-   `$HERMES_HOME/caduceus/worker-bridge.py` (default
-   `~/.hermes/caduceus/worker-bridge.py`) — only if absent.
-   If the shipped bridge template has changed since you
-   installed, setup writes a sibling `.new` candidate and
-   tells you; it never overwrites your edits.
-
-### What `hermes caduceus cron-install` Does
-
-1. Atomically writes a generated Bash wrapper at
-   `$HERMES_HOME/scripts/caduceus-pulse.sh` containing the
-   absolute installed binary path and `exec <binary> run`.
-2. Creates or reconciles exactly one named `caduceus`
-   no-agent cron job equivalent to:
-
-   ```text
-   hermes cron create "every 2m" --name caduceus \
-       --script caduceus-pulse.sh --no-agent
-   ```
-
-   Reconciliation goes through Hermes's registered
-   `cronjob` tool, not direct edits to `cron/jobs.json`.
-   Zero matches creates; one match updates/reuses; multiple
-   matches fail with their IDs.
-
-3. The gateway (or a configured managed cron provider) must
-   be running for the job to fire. See
-   [Hermes-Integration](Hermes-Integration).
-
-### Update
+### Updating
 
 ```bash
-hermes plugins update caduceus        # refresh source
-hermes caduceus setup                 # rebuild binary
+hermes plugins update caduceus   # refresh the source
+hermes caduceus setup            # rebuild the binary
 ```
 
-`hermes caduceus setup` is what actually moves the new
-binary into place. Plugin-source updates do not rebuild
-themselves; that is by design — Hermes never runs manifest
-build steps.
+`setup` is what moves the new binary into place. Plugin
+source updates never rebuild themselves — that's deliberate;
+Hermes doesn't run build steps.
 
-### Uninstall
+### Uninstalling
 
 ```bash
-hermes caduceus cron-remove           # removes the cron job + wrapper
-hermes plugins remove caduceus        # tears down the plugin
+hermes caduceus cron-remove      # removes the cron job and wrapper
+hermes plugins remove caduceus   # tears down the plugin
 ```
 
-Your state directory, your user-owned bridge, your
-`~/.hermes/config.yaml` caduceus section, and your watched
-repositories all survive. Reinstall with `hermes plugins
-install` against the same state and the daemon resumes where
-it left off.
+Your state directory, your bridge, your config section,
+and your watched repositories all survive. Reinstall
+against the same state and the daemon resumes where it
+left off.
 
-## Path 2: Standalone (No Hermes)
+## Path 2: Standalone (no Hermes)
 
-Use this when you don't want Hermes, or when Hermes is
-inconvenient (a containerised worker host, a CI runner, an
-air-gapped test rig). You lose the plugin's skill, the chat
-`/caduceus-status` slash command, and the Hermes cron
-integration; you keep the daemon.
+For containerised worker hosts, CI runners, or people who
+just don't want Hermes. You lose the plugin's skill, the
+chat status command, and the Hermes cron integration — you
+keep the daemon, which is the whole product.
 
 ```bash
 git clone https://github.com/barkley-assistant/caduceus
@@ -139,50 +88,46 @@ cargo build --release --locked
 install -m 0755 target/release/caduceus ~/.local/bin/caduceus
 
 # write your config at ~/.config/caduceus/config.yaml
-# see Configuration for the schema
+# (see Configuration — the worker_command line is mandatory here)
 
-# install a cron job yourself; caduceus does not do it for you
-# example for crontab:
-#   */2 * * * *  ~/.local/bin/caduceus run \
-#     >> ~/.local/share/caduceus/cron.log 2>&1
+# then cron it yourself; caduceus won't do it for you
+# crontab:  */2 * * * *  ~/.local/bin/caduceus run \
+#             >> ~/.local/share/caduceus/cron.log 2>&1
 ```
 
-A standalone install **requires** an explicit
-`worker_command` in the config. The daemon refuses to start
-without it. This is on purpose: the Hermes plugin has a
-default bridge path; you don't, so the daemon makes you say
-it out loud.
+One rule that trips people up: a standalone install
+**must** set `worker_command` explicitly. The daemon
+refuses to start without it. This is on purpose — the
+Hermes plugin has a default bridge path; you don't, so the
+daemon makes you say it out loud.
 
-## The Cron Contract
+## The cron contract (both paths)
 
-Regardless of which install path you used, the daemon's
-cron expectation is the same:
+The daemon's expectation of whoever schedules it:
 
-- The cron runs `caduceus run` (or no-argument `caduceus`,
-  which is rewritten to `caduceus run` before clap parsing).
-- `caduceus run` is silent on stdout for every cron contract
-  outcome: processed, idle, concurrent, cadence,
-  rate-limited, cancelled. Diagnostics go to stderr. Cron
-  captures nothing on success.
-- Exit 0 for every cron contract outcome; exit 1 for
+- Cron runs `caduceus run` (a bare `caduceus` is
+  rewritten to `run` automatically).
+- Success is **silent**: processed, idle, concurrent,
+  cadence-gated, rate-limited, cancelled — all exit 0 with
+  nothing on stdout. Diagnostics go to stderr.
+- Exit 1 means something is genuinely wrong:
   configuration, corruption, invariant, or unrecovered
-  pipeline failures.
-- The daemon's whole-tick flock makes it safe to run on
-  multiple schedulers (Hermes plus system cron plus a manual
-  `caduceus run` from your shell at the same time); only one
-  tick wins the lock and the others exit 0 with the
-  "concurrent tick" outcome.
+  pipeline failure.
+- The whole-tick flock makes it safe to run from multiple
+  schedulers at once (Hermes cron *and* system cron *and*
+  a manual run). Only one tick wins the lock; the rest
+  exit 0 with the "concurrent tick" outcome. You cannot
+  double-claim by accident.
 
-## Uninstalling Without Reinstalling
+## Supported hosts
 
-If you want to remove Caduceus entirely:
+- **Linux — tier 1.** CI, the release canary, and every
+  documented behaviour run here.
+- **macOS — works, supported.** Same paths, same behaviour.
+  Not exercised in CI before a release; filed regressions
+  are accepted.
+- **Windows — no.** The supervisor depends on POSIX
+  process-tree semantics that Windows job objects don't
+  provide. No roadmap. WSL2 if you must.
 
-- **Hermes path:** `hermes caduceus cron-remove && hermes
-  plugins remove caduceus` then delete
-  `$HERMES_HOME/caduceus-state/` and `~/.hermes/caduceus/`
-  if you don't want to keep state.
-- **Standalone path:** remove the crontab line, `rm` the
-  binary, `rm -rf` the state directory and the config.
-
-The watched repositories are unrelated to Caduceus; remove
-them with their own tooling.
+If a host isn't listed, it isn't supported.
