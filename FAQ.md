@@ -1,5 +1,7 @@
 # FAQ
 
+*Short answers to short questions. The long form is Troubleshooting.*
+
 **Is Caduceus a GitHub App?**
 
 No. PAT-only. GitHub App authentication with installation
@@ -90,7 +92,7 @@ people lose state.
 If your state directory has a JSON state file you want to
 keep:
 
-```text
+```bash
 caduceus migrate-state --from <path-to-json> --dry-run
 ```
 
@@ -101,7 +103,7 @@ preflight → import → validate → rollback procedure.
 
 **How do I switch from JSON state to SQLite?**
 
-```text
+```bash
 caduceus migrate-state --to-sqlite --dry-run
 ```
 

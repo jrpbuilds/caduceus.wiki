@@ -1,5 +1,7 @@
 # Troubleshooting
 
+*Symptom first, cause second, fix third.*
+
 Symptom first, cause second, fix third. The daemon's log
 (`<state_dir>/processor.log`) is the authoritative record of
 what happened; `caduceus status --json` is the authoritative

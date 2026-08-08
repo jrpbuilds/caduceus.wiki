@@ -1,5 +1,7 @@
 # State Recovery
 
+*The daemon owns its state. Operators own their recovery.*
+
 The daemon owns its state. Operators own their recovery.
 
 **The one rule, restated: do not edit `state.json`,

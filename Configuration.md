@@ -1,5 +1,7 @@
 # Configuration
 
+*The settings that matter, the env vars, and everything else — one page, no wandering.*
+
 Caduceus resolves its config from the first of these that
 exists:
 
@@ -65,7 +67,8 @@ worker and posts the findings as a comment instead. Change
 the label names in config and you must update the repos at
 the same time — the daemon doesn't rename labels for you.
 
-## The rest of the reference
+<details>
+<summary><strong>The rest of the reference</strong> — fields you'll rarely touch</summary>
 
 Fields you'll rarely touch, in one table. Each is
 read at config-load; changing them needs a daemon restart
@@ -99,6 +102,8 @@ read at config-load; changing them needs a daemon restart
 | `repo_storage_root` | `repos` | Where daemon-owned repository storage lives. |
 | `executor_mode` | `trusted_host` | Worker execution mode (trusted host, or OCI container isolation when configured). |
 | OCI keys (`oci_*`) | — | Container-executor settings: CLI, image, pull policy (`never`/`if_missing`/`always`), stop/kill/reconcile timeouts. Only relevant if you run the OCI executor. |
+
+</details>
 
 ## Environment variables
 

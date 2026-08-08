@@ -1,5 +1,7 @@
 # Installation
 
+*Get Caduceus running on your Hermes in about five minutes — or standalone, if that's your thing.*
+
 Caduceus is one binary, one Python bridge, one Hermes
 plugin. There are two ways in: the Hermes plugin path (the
 one you almost certainly want) and standalone. Both end up

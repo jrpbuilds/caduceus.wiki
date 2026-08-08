@@ -1,5 +1,7 @@
 # The Bridge
 
+*The integration surface between Caduceus and whatever AI harness you want to run.*
+
 Caduceus runs your worker, but the worker is *your* code.
 The bridge is the thin script that connects the daemon to
 whatever AI harness you want — OpenCode, pi, codex,
