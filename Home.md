@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/barkley-assistant/caduceus/raw/main/caduceus-logo.webp" width="140" alt="Caduceus">
+  <img src="https://github.com/barkley-assistant/caduceus/raw/main/caduceus-logo.webp" width="360" alt="Caduceus">
 </p>
 
 # Caduceus
