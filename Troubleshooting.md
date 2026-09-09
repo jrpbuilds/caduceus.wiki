@@ -160,6 +160,59 @@ name, or the issue body contained it (the daemon only
 filters *outbound* text). Fix the bridge or override the
 list; don't fight the rule.
 
+## Recovery semantics
+
+What the daemon does when it restarts mid-work, and why
+nothing gets lost or duplicated. The guarantees below are
+verified by integration tests under `tests/review/`, so a
+regression shows up as a failing test rather than a silent
+behaviour change.
+
+**A container is killed mid-review (restart mid-run).**
+
+On the next tick the daemon runs its startup recovery
+before accepting any new claim: step 3.1
+(`reconcile_installation`, `src/daemon/tick/mod.rs:376`)
+converges labeled OCI containers and durable run rows,
+then step 3.2 reaps stale claim files. The reaper walks
+both `claims/` and `review-claims/`; a claim whose pid is
+dead or whose daemon identity changed is removed and its
+queue entry returns to `Queued`, so the review is
+re-claimed and re-run. No orphan claim survives a restart.
+Verified by
+[crash_recovery_test.rs](https://github.com/barkley-assistant/caduceus/blob/main/tests/review/crash_recovery_test.rs).
+
+**The daemon dies mid-publish (restart mid-publish).**
+
+The finalizer's `publication_state` is the resume
+checkpoint (`src/review/finalize.rs`). If the daemon dies
+after posting the sticky review comment but before
+recording its id, the row is still `Publishing`; re-entry
+adopts the existing comment by its automation marker
+(byte-identical re-publish), so you never get a duplicate
+comment, and the row reaches `Published`.
+
+**An older review finishes after a newer one (out-of-order
+completion).**
+
+Each admission bumps the review generation. A result from
+an older generation is recorded in the run history but
+never replaces the sticky comment — the newer generation's
+comment wins, and the suppression is durable across
+restarts (`src/review/finalize.rs:309`). Verified by
+[out_of_order_test.rs](https://github.com/barkley-assistant/caduceus/blob/main/tests/review/out_of_order_test.rs).
+
+**A review hits a terminal condition (mutation violation /
+head SHA gone / PR gone / oversized diff).**
+
+Terminal routes don't burn the worker retry budget
+(`src/daemon/tick/per_review.rs:196`): mutation violation
+→ `NeedsAttention` (the worktree is kept for inspection);
+head-SHA-gone, PR-gone, and oversized diff → quiet skip.
+The terminal state persists across restart, so a restart
+never re-burns the budget. Verified by
+[terminal_paths_test.rs](https://github.com/barkley-assistant/caduceus/blob/main/tests/review/terminal_paths_test.rs).
+
 ## Getting help
 
 Before filing an issue, gather: `caduceus status --json`
