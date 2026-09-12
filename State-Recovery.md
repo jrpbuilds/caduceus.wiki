@@ -121,10 +121,13 @@ re-adding their trigger labels.
 
 ## Housekeeping that's yours
 
-- Corrupt archives (`state.db.corrupt-*`) and manual
-  backups (`state.db.backup-*`) aren't swept by the daemon.
-  Keep the last few, delete the rest:
-  `ls -t $STATE_DIR/state.db.corrupt-* | tail -n +6 | xargs rm -f`
+- The daemon sweeps timestamped backup and corruption archives
+  (`state.json.bak-*`, `state.json.corrupt-*`, `state.db.corrupt-*`,
+  `state_meta.json.corrupt-*`) older than `run_retention_days`
+  (default 30) on the tick cadence, so the manual recipe below only
+  applies to files newer than the window, or to the operator-made
+  `state.db.backup-*` class the daemon deliberately never touches:
+  `ls -t $STATE_DIR/state.db.backup-* | tail -n +6 | xargs rm -f`
 - WAL files (`state.db-wal`, `state.db-shm`) are normal;
   SQLite checkpoints them. Never delete them by hand.
 
