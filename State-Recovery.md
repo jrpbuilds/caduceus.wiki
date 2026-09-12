@@ -128,6 +128,14 @@ re-adding their trigger labels.
   applies to files newer than the window, or to the operator-made
   `state.db.backup-*` class the daemon deliberately never touches:
   `ls -t $STATE_DIR/state.db.backup-* | tail -n +6 | xargs rm -f`
+- Finished-run artifacts in `<state_dir>/runs/` (worker
+  transcripts `<run_id>.log`, archived results
+  `<run_id>.result.json`, dry-run previews, and heartbeats left
+  behind by unclean exits) are swept by the same
+  `run_retention_days` window. A run whose heartbeat was written
+  within the last hour is treated as in-flight and its files are
+  never touched — you never need to rescue a live run's transcript
+  by hand; only runs older than the window go.
 - WAL files (`state.db-wal`, `state.db-shm`) are normal;
   SQLite checkpoints them. Never delete them by hand.
 

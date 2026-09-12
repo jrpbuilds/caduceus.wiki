@@ -81,7 +81,7 @@ read at config-load; changing them needs a daemon restart
 | `http_timeout_seconds` | `60` | Per-GitHub-request budget. |
 | `git_timeout_seconds` | `300` | Per-git-subprocess budget. |
 | `transcript_max_bytes` | `10 MiB` | Cap on captured worker output per run. |
-| `run_retention_days` | `30` | Days to keep timestamped state backups and corruption archives (`state.json.bak-*`, `state.json.corrupt-*`, `state.db.corrupt-*`, `state_meta.json.corrupt-*`). Swept on the tick cadence. |
+| `run_retention_days` | `30` | Days to keep timestamped state backups and corruption archives (`state.json.bak-*`, `state.json.corrupt-*`, `state.db.corrupt-*`, `state_meta.json.corrupt-*`), and finished-run artifacts in `<state_dir>/runs/` (worker transcripts, archived results, dry-run previews, stale heartbeats). Swept on the tick cadence; a run whose files were touched within the last hour is treated as in-flight and never swept. |
 | `stale_run_hours` | `1` | Crash-recovery threshold: claims older than this get reaped and requeued. |
 | `max_retries_per_issue` | `3` | Worker-failure budget before an issue goes `Failed`. GitHub/Git/rate-limit failures don't consume it. |
 | `retry_backoff_seconds` | `300` | Wait between worker-failure retries. |
