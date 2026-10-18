@@ -6,62 +6,54 @@
 
 <p align="center"><em>Your agent does the thinking. Caduceus does the paperwork.</em></p>
 
-Caduceus is a Hermes Agent plugin that runs the boring half of
-GitHub issue automation so you don't have to. It polls your
-watched repositories for labeled issues, claims them one at a
-time, runs your worker against them in an isolated worktree,
-and sees the job through — commit, push, pull request,
-comment — with every step checkpointed *before* it happens.
-A crash mid-PR resumes from the last checkpoint instead of
-re-running side effects and double-posting.
+Caduceus is a Hermes-managed Unix tick daemon that:
 
-One Rust binary, one Python bridge, one Hermes plugin. Small
-on purpose: the supervisor contract is the design, not a
-framework. Your worker is a black box that reads a few
-`CADUCEUS_*` environment variables and exits with a code —
-and it never, ever receives a GitHub credential.
+1. **Auto-reviews pull requests** in an OCI sandbox (opt-in) — sticky PASS/FAIL
+   with findings; trusted `/caduceus review` re-runs.
+2. **Implements handoff tickets** labeled `autofix` — claim, worktree, your AI
+   harness, then commit / push / PR / comment / close, with checkpoints before
+   each side effect.
+
+One Rust binary, one Python bridge you own, one Hermes plugin. Pull-only. No
+auto-merge. Your credentials stay on your host.
 
 ## Get it running
 
 ```bash
 hermes plugins install barkley-assistant/caduceus --enable
-hermes caduceus setup          # builds the binary, seeds your bridge
-hermes caduceus cron-install   # a 2-minute no-agent job
-hermes caduceus status         # confirm it's alive
+hermes caduceus setup
+hermes caduceus cron-install
+hermes caduceus status
 ```
 
-That's the whole install. The full story, including the
-standalone (no-Hermes) path, is on the
-[Installation](Installation) page.
+Full paths (including standalone): [Installation](Installation).
 
 > **The one rule**
 >
-> Never edit Caduceus's state files, claim files, or
-> transcripts by hand. The crash-safety guarantees only hold
-> for the programmatic API — the moment you hand-edit a
-> state file, you're on your own. When something is corrupt
-> or wedged, use [State Recovery](State-Recovery), not a
-> text editor.
+> Never edit Caduceus state, claim files, or transcripts by hand. Use
+> [State Recovery](State-Recovery) when something is wedged.
 
 ## Start here
 
 | Page | What you get |
-|---|---|
-| [Installation](Installation) | Get it running on your Hermes in about five minutes — plus the standalone path, updates, and uninstall. |
-| [Configuration](Configuration) | The settings that actually matter, then everything else. |
-| [The Bridge](The-Bridge) | Make the worker yours: the env contract, the result file, the rules. |
-| [State Recovery](State-Recovery) | When things go wrong — the one rule, and the recovery paths that respect it. |
-| [Troubleshooting](Troubleshooting) | Symptom → cause → fix, from install problems to hung workers. |
-| [FAQ](FAQ) | The questions everyone asks, answered without the hedge. |
+| --- | --- |
+| [Installation](Installation) | Hermes / standalone, cron, hosts, doctor |
+| [Configuration](Configuration) | Keys that matter, sandbox, auto_review, reference |
+| [Auto Review](Auto-Review) | Enable OCI review, sticky comments, re-runs |
+| [The Bridge](The-Bridge) | Issue + PR worker contracts, harness.py |
+| [State Recovery](State-Recovery) | Queue / review / migrate / worktree-gc |
+| [Troubleshooting](Troubleshooting) | Symptom → fix |
+| [FAQ](FAQ) | Short policy answers |
+| [Migration](Migration) | Investigation removal, label changes |
+
+In-repo depth:
+[CLI](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md),
+[Auto Review](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md).
 
 ## What Caduceus is not
 
-- **Not an agent.** It doesn't read issues, plan fixes, or
-  write code. That's your worker's job — Caduceus just makes
-  sure the job runs and lands.
-- **Not a GitHub Actions replacement.** It doesn't build,
-  test, or deploy. It automates the issue → PR loop on the
-  repos you point it at.
-- **Not a cloud service.** It runs on your machine, next to
-  your Hermes, with your token. Your state is on your disk;
-  your credentials never leave your host.
+- **Not an agent framework.** Your harness thinks; Caduceus runs the loop and
+  lands the result.
+- **Not a CI/CD replacement.** No build/test/deploy pipeline.
+- **Not a cloud service.** Runs on your machine with your token.
+- **Not an auto-merger.** Reviews recommend; PRs wait for a human.

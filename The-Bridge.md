@@ -1,124 +1,89 @@
 # The Bridge
 
-*The integration surface between Caduceus and whatever AI harness you want to run.*
+Integration surface between Caduceus and your AI harness.
 
-Caduceus runs your worker, but the worker is *your* code.
-The bridge is the thin script that connects the daemon to
-whatever AI harness you want — OpenCode, pi, codex,
-claude-code, your own custom thing. **If you want to swap
-harnesses, the bridge is the only file you edit.**
+Setup seeds `~/.hermes/caduceus/worker-bridge.py` (never overwritten on update;
+may write a sibling `.new`). Prefer the small harness hook:
 
-Setup seeds a reference implementation at
-`~/.hermes/caduceus/worker-bridge.py`. It's yours — plugin
-updates never overwrite it. That's the whole point of the
-user-owned bridge pattern.
+1. Copy `plugin-assets/caduceus_harness.py.example` →
+   `$HERMES_HOME/caduceus/harness.py`
+2. Implement `run_task(ctx)` returning the harness argv
+3. Parent bridge loads it, runs inside the worktree, synthesizes
+   `worker-result.json` when needed
 
-The reference bridge calls OpenCode's `gentle-orchestrator`
-agent. The daemon has no opinion about what your bridge
-invokes; it treats the bridge as a black box that reads
-some environment variables, does the work, and exits with a
-code.
+Legacy full-bridge edits via `invoke_harness(...)` still work.
 
-## What the daemon gives your worker
+Re-seed (`hermes caduceus setup`) before enabling Auto Review — older bridges
+fail closed on the PR env contract.
 
-The daemon rebuilds the worker's environment from scratch.
-Every variable the bridge reads comes from this list:
+## Two work targets
 
-| Variable | What it is |
-|---|---|
-| `CADUCEUS_ISSUE_NUMBER` | Numeric issue ID. |
-| `CADUCEUS_ISSUE_TITLE` | Issue title. |
-| `CADUCEUS_ISSUE_BODY` | Issue body, raw Markdown. |
-| `CADUCEUS_ISSUE_REPO` | `owner/repo` slug. |
-| `CADUCEUS_ISSUE_LABELS_JSON` | Current label names as a JSON array. |
-| `CADUCEUS_WORKTREE_PATH` | The isolated directory your worker operates in. |
-| `CADUCEUS_RUN_ID` | ID for this run; names the transcript log. |
-| `CADUCEUS_BRANCH_NAME` | The daemon-owned branch. Read it, never create/rename branches. |
-| `CADUCEUS_CONTEXT_JSON` | Structured context for advanced multi-turn harnesses (timeline, trusted edits, allowed threads). |
+| Mode | Marker | Result |
+| --- | --- | --- |
+| Issue / ticket | (no `CADUCEUS_WORK_TARGET`) | Issue `worker-result.json` |
+| PR review | `CADUCEUS_WORK_TARGET=pr` | `ReviewResult` at `CADUCEUS_RESULT_PATH` |
 
-Plus whatever your `worker_env_allowlist` admits, on top of
-the sensible defaults (`PATH`, `HOME`, `USER`, `SHELL`,
-`LANG`, `LC_ALL`, `TERM`, `TMPDIR`, `OPENAI_*`,
-`ANTHROPIC_*`, `OPENROUTER_*`, `OPENCODE_*`).
+### Shared env
 
-**The daemon never passes a GitHub credential to the
-worker.** Not `GITHUB_TOKEN`, not `GH_TOKEN`, not anything
-token-shaped. Even if you add the name to the allowlist, it
-is denied. This is enforced in the daemon, not in the
-bridge, and it is not configurable. Your worker can read
-your files (same user), but it cannot push to GitHub or
-comment under the daemon's identity. That's the security
-model, and it's load-bearing.
+| Variable | Meaning |
+| --- | --- |
+| `CADUCEUS_CONTEXT_JSON` | Structured run context |
+| `CADUCEUS_RUN_ID` | Run id / transcript name |
+| `CADUCEUS_WORKTREE_PATH` | Isolated worktree |
+| `CADUCEUS_RESULT_PATH` | Where to write the result file |
 
-## What your worker must return
+### Issue path
 
-On success (exit 0), your worker leaves a
-`worker-result.json` at the worktree root:
+| Variable | Meaning |
+| --- | --- |
+| `CADUCEUS_ISSUE_*` | number, title, body, repo, labels JSON |
+| `CADUCEUS_BRANCH_NAME` | Daemon-owned branch — read only |
+
+### PR path
+
+| Variable | Meaning |
+| --- | --- |
+| `CADUCEUS_WORK_TARGET` | `pr` |
+| `CADUCEUS_PR_NUMBER` / `CADUCEUS_PR_REPO` | PR identity |
+| `CADUCEUS_PR_BASE_SHA` / `CADUCEUS_PR_HEAD_SHA` | Frozen SHAs |
+
+Plus `worker_env_allowlist` / defaults (`PATH`, `HOME`, `OPENAI_*`, …). **GitHub
+tokens are always denied** (`GITHUB_TOKEN`, `CADUCEUS_GITHUB_TOKEN`, `GH_TOKEN`,
+…) — not configurable.
+
+## Issue result (`worker-result.json`)
 
 ```json
 {
   "status": "success",
-  "summary": "What the worker did, as Markdown. Becomes the PR description.",
+  "summary": "Markdown for the PR body",
   "commit_message": "fix(component): description",
   "pull_request_title": "fix(component): description"
 }
 ```
 
-Rules that will bite you if ignored:
+- `status` must be `"success"`.
+- Unknown top-level fields rejected; file capped at 1 MiB.
+- Optional `artifacts` map may appear in the PR body.
 
-- `status` must be exactly `"success"`. Anything else is a
-  failure.
-- `summary` is required, non-empty, and becomes the PR
-  body (code tickets) or the findings comment
-  (investigation tickets).
-- `commit_message` and `pull_request_title` are required
-  even for investigation tickets, where they're ignored.
-  One harness, one result shape, no forking.
-- Unknown top-level fields are rejected. The daemon doesn't
-  silently ignore slop.
-- The whole file is capped at 1 MiB.
-- An optional `artifacts` object (keys + JSON values)
-  renders into the PR body, escaped and size-limited.
+## Review result
+
+PR path requires a review-shaped document (schema enforced by the daemon):
+`schema_version`, execution `status`, and `review.verdict` / findings. See
+[docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md)
+and `src/worker/review_prompt.rs`. Missing result file on the PR path is an
+execution failure (no issue-path fallback).
 
 ## Exit codes
 
-- `0` — success. The daemon reads `worker-result.json` and
-  finalises.
-- anything else — failure or abstain. The transcript is
-  captured, the claim released, and the retry budget
-  applies. The daemon doesn't care *which* non-zero code
-  you picked; pick meaningful ones for your own debugging.
+- `0` — success; daemon reads the result file and finalizes.
+- Non-zero — failure; transcript captured; retry budget applies (issue path). Do
+  not retry inside the bridge.
 
-## What the bridge must not do
+## Must not
 
-The daemon trusts you here — the bridge is your code, so
-the contract is enforced by discipline, not runtime checks:
-
-- **Don't write into `<state_dir>`.** That directory is the
-  daemon's. Your worker writes only inside its worktree.
-- **Don't create or rename git branches.** The daemon owns
-  the branch name. Create a different one and the finalize
-  step won't see your work; rename the daemon's and the
-  next tick can't resume.
-- **Don't call the GitHub API.** You have no token —
-  deliberately. The local clone (fetched by the daemon) is
-  your read source; the context JSON is your structured
-  source.
-- **Don't install signal handlers.** The supervisor
-  delivers SIGINT/SIGTERM to the whole worker session;
-  your handlers confuse the kill propagation and a timed-out
-  worker may not die.
-- **Don't background yourself.** The supervisor is not a
-  process reaper. A daemonised child of the bridge is the
-  supervisor's problem child. This is the most important
-  rule of bridge-writing.
-- **Don't retry the harness internally.** Retries are the
-  daemon's job. One invocation, one exit.
-
-## Swapping harnesses
-
-Edit your user-owned `worker-bridge.py`. The
-`invoke_harness(worktree, prompt_file, run_id, labels,
-branch_name)` function is the single user-editable hook —
-replace its body and the rest of the bridge is
-harness-agnostic plumbing you never need to touch.
+- Write into `<state_dir>`
+- Create or rename git branches
+- Call the GitHub API (no token)
+- Install signal handlers or daemonize children
+- Retry the harness internally
