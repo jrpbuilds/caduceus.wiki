@@ -10,12 +10,12 @@ Operator summary for label and Investigation changes. Full detail:
 | --- | --- |
 | `autofix` (`ticket_label_code`) | Active — code / handoff tickets |
 | `autoreview` | Reserved, inert |
-| Investigation / `autofix-investigate` | Removed (N+1) |
+| Investigation / `autofix-investigate` | Removed (v2.0.0) |
 
 Legacy emoji `🤖 auto-fix` still remaps at config load to `autofix`. Re-label
 open issues to the canonical name.
 
-## Before upgrading to N+1 (Investigation removed)
+## Before upgrading to v2.0.0 (Investigation removed)
 
 1. Stop the daemon.
 2. `caduceus queue show` — note `investigation` rows (they will be terminated
