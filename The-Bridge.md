@@ -51,6 +51,20 @@ Plus `worker_env_allowlist` / defaults (`PATH`, `HOME`, `OPENAI_*`, …). **GitH
 tokens are always denied** (`GITHUB_TOKEN`, `CADUCEUS_GITHUB_TOKEN`, `GH_TOKEN`,
 …) — not configurable.
 
+## OCI filesystem contract
+
+Inside an OCI worker there are exactly three writable locations:
+
+| Mount | Role |
+| --- | --- |
+| `/workspace` | Read-write bind of the host worktree |
+| `/output` | Read-write bind of `<state_dir>/oci-runs/<run_id>/output` |
+| `/tmp` | Bounded writable tmpfs |
+
+Every other path is read-only or inaccessible. Do not depend on writing
+elsewhere. Normative detail:
+[`src/worker/worker_contract.rs`](https://github.com/barkley-assistant/caduceus/blob/main/src/worker/worker_contract.rs).
+
 ## Issue result (`worker-result.json`)
 
 ```json
@@ -62,17 +76,28 @@ tokens are always denied** (`GITHUB_TOKEN`, `CADUCEUS_GITHUB_TOKEN`, `GH_TOKEN`,
 }
 ```
 
-- `status` must be `"success"`.
-- Unknown top-level fields rejected; file capped at 1 MiB.
-- Optional `artifacts` map may appear in the PR body.
+Validation (daemon rejects otherwise):
+
+- `status` must be `"success"` for a successful finalize path.
+- Unknown top-level fields rejected (`deny_unknown_fields`).
+- File capped at **1 MiB**; opened `O_NOFOLLOW` as a regular file.
+- `summary` ≤ 64 KiB; `commit_message` / `pull_request_title` ≤ 256
+  characters; title is one line with no control characters.
+- Optional `artifacts` map: ≤ 100 entries, keys ≤ 128 chars,
+  non-empty, control-free.
 
 ## Review result
 
-PR path requires a review-shaped document (schema enforced by the daemon):
-`schema_version`, execution `status`, and `review.verdict` / findings. See
+PR path requires a review-shaped document (schema enforced by the
+daemon): `schema_version`, execution `status`, and (on success)
+`review.verdict` / findings. File capped at **4 MiB**. See
 [docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md)
-and `src/worker/review_prompt.rs`. Missing result file on the PR path is an
-execution failure (no issue-path fallback).
+and `src/worker/review_prompt.rs`.
+
+**No issue-path fallback:** a missing result file on the PR path is an
+execution failure. Verdict consistency rules (e.g. `fail` iff at least
+one Blocking finding) are enforced at ingress; every rejection is a
+worker-attributable execution failure.
 
 ## Exit codes
 
@@ -87,3 +112,6 @@ execution failure (no issue-path fallback).
 - Call the GitHub API (no token)
 - Install signal handlers or daemonize children
 - Retry the harness internally
+- Modify tracked files or daemon control files on a PR review run
+  (`worker-prompt.md`, `review-worktree.json`) — that is a terminal
+  mutation violation (`NeedsAttention`)

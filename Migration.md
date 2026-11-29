@@ -1,6 +1,7 @@
 # Migration
 
-Operator summary for label and Investigation changes. Full detail:
+Operator summary for upgrading into Caduceus **2.0.0** (Auto Review + code
+tickets only; Investigation removed). Full detail:
 [docs/migration.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/migration.md),
 [docs/release-notes.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/release-notes.md).
 
@@ -15,18 +16,59 @@ Operator summary for label and Investigation changes. Full detail:
 Legacy emoji `🤖 auto-fix` still remaps at config load to `autofix`. Re-label
 open issues to the canonical name.
 
-## Before upgrading to v2.0.0 (Investigation removed)
+## Before upgrading to v2.0.0
 
 1. Stop the daemon.
 2. `caduceus queue show` — note `investigation` rows (they will be terminated
    and archived).
 3. Delete `ticket_label_investigation` from YAML if present — unknown field
    fails load.
+4. Note sandbox networking: `sandbox.network` is `none` | `unrestricted`
+   only — host networking is gone. `reserved_host_disk_mb: 0` now disables
+   the disk watchdog (previously invalid).
+5. Schedulers must call `caduceus run` explicitly — bare `caduceus` prints
+   help and exits 0 (does not tick).
 
-## After upgrade
+## After upgrade (first store open)
 
-- Surviving investigation rows → `skipped` + archived on first open.
+Startup reconcile terminates and archives non-terminal investigation rows:
+
+| Pre-upgrade phase | Post-upgrade |
+| --- | --- |
+| `queued` / `in_progress` / `awaiting_review` | `skipped` + archived |
+| `done` / `skipped` (already terminal) | unchanged |
+
 - For code work: label issues `autofix`.
-- For PR review: enable [Auto Review](Auto-Review) (OCI required).
+- For PR review: enable [Auto Review](Auto-Review) (OCI required). Default
+  CI gate is on (`require_ci_pass: true`).
+- Findings from skipped investigation rows are not recovered.
 
-Rollback notes and compatibility surface: see in-repo migration guide.
+### Direct pre-1.0.0 → 2.0.0
+
+Same first-open reconcile as above. You do not need to stop at a 1.0.0-era
+binary. See [docs/migration.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/migration.md)
+for the 1.0.0-era deprecation path if you are mid-upgrade there.
+
+### Schema 10
+
+Stores written by 2.0.0 (including the Auto Review CI-rejection table) will
+**not** open on an older binary. Backup before upgrading if you may roll
+back.
+
+## Rollback
+
+2.0.0 stores remain loadable by a 1.0.0-era binary only if no reconcile
+terminations have fired **and** the store is not schema-10. After
+termination, those rows appear as `skipped` under 1.0.0-era. To re-queue
+them, restore the pre-upgrade state backup before restarting under the
+older binary. Schema-10 stores will not open on an older binary at all.
+
+Parse-compat for old investigation rows lives in
+`src/state/queue/legacy_investigation.rs` — do not delete it while any
+supported upgrade path from a pre-2.0.0 store remains.
+
+## Related
+
+- [State Recovery](State-Recovery) — CLI playbooks; JSON→SQLite does not
+  yet carry review sidecars.
+- [Configuration](Configuration) — removed keys fail load.

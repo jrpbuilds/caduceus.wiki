@@ -1,14 +1,21 @@
 # State Recovery
 
-**Never hand-edit** `state.json`, `state_meta.json`, `state.db`, claim files, or
-transcripts. Use CLI only so locks and atomic writes hold.
+**Never hand-edit** state, claims, or transcripts. Use CLI only so locks and
+atomic writes hold. That includes:
+
+- Issue queue: `state.json`, `state_meta.json`, `state.db` (+ WAL/SHM)
+- Review era: `review_queue.json`, `review_state.json`,
+  `review_history.json`, `review_ci_rejections.json`, `review-claims/`,
+  `review.lock` (and the matching SQLite tables)
+- Claim files, run transcripts, OCI run dirs
 
 Backends: JSON (default) or SQLite (`caduceus migrate-state --to-sqlite`).
 
 ## Detect corruption
 
 - `caduceus status --json` — JSON: `state_corrupt: true`. SQLite: `diagnostic`
-  of `corrupt_state` / `corrupt_queue`.
+  of `corrupt_state` / `corrupt_queue`. Corrupt review store may surface
+  `diagnostic: "corrupt_review_state"` on `review … --json`.
 - Daemon stderr: `StateCorrupt`, non-zero exit.
 - Marker: `state.json.corrupt` (JSON). Daemon refuses GitHub API while present.
 
@@ -44,6 +51,32 @@ caduceus worktree-gc [--older-than-days N] [--dry-run]
 Always `--dry-run` first. Removing/re-adding the trigger label does **not**
 clear the worker retry budget — use `queue reset`.
 
+### Review terminal states
+
+- **CI rejection** — a red head under `require_ci_pass` is recorded in
+  `review_ci_rejections`. Later polls skip without another CI call until a
+  **new head** or a trusted `/caduceus review`.
+- **Mutation violation** — worker changed tracked files or daemon control
+  files → `NeedsAttention`. Retry cannot fix a contract violation; inspect
+  the preserved worktree via `review show`.
+- **Oversized / SHA gone / PR gone** — terminal skips; do not burn the
+  normal worker retry budget. Next poll admits a new head when applicable.
+
+## JSON → SQLite warning
+
+`caduceus migrate-state --to-sqlite` imports the **issue queue only**.
+It does **not** carry JSON review sidecars
+(`review_queue.json`, `review_state.json`, `review_history.json`,
+`review_ci_rejections.json`) into SQLite. After the switch the review
+store opens the SQLite backend, so the review queue can appear empty and
+`last_reviewed_head_sha` dedup context is lost (already-reviewed SHAs may
+re-admit).
+
+**Workaround:** finish or re-run in-flight reviews before switching, or
+stay on JSON until a follow-up migration carries review stores across.
+JSON files are left on disk as a validated backup of the issue queue
+only.
+
 ## JSON corruption playbook
 
 1. Stop the daemon (cron / manual ticks).
@@ -71,6 +104,8 @@ sqlite3 $STATE_DIR/state.db "PRAGMA integrity_check;"
 5. Restart.
 
 No backup + fresh store = queue gone; re-add trigger labels to re-enqueue.
+Schema-10 stores (including the CI-rejection table) will not open on an
+older binary.
 
 ## Housekeeping
 

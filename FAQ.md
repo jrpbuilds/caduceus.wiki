@@ -14,7 +14,28 @@ There is no auto-merge.
 **How do I turn on Auto Review?**
 
 `executor_mode: oci` + digest-pinned `sandbox:` + `auto_review.enabled: true`.
-Run `caduceus doctor` first. [Auto Review](Auto-Review).
+Run `caduceus doctor` first. By default Caduceus waits for green CI (or no CI)
+before reviewing (`require_ci_pass: true`). [Auto Review](Auto-Review).
+
+**Why isn’t my PR reviewing while CI is pending or red?**
+
+With the default CI gate, pending checks defer (`review_skipped_ci_pending`)
+and a failing head is skipped durably (`review_skipped_ci_failed`, then
+`review_skipped_already_complete`). Push a new head, comment a trusted
+`/caduceus review`, or set `require_ci_pass: false` for fire-on-push. Ensure
+the PAT can read Checks / Commit statuses. [Troubleshooting](Troubleshooting).
+
+**What is `require_ci_pass`?**
+
+`auto_review.require_ci_pass` (default `true`) admits a head only when
+combined statuses + check runs are green, or when no CI is reported.
+`false` restores fire-on-push. [Configuration](Configuration).
+
+**Why do I need both a PAT and git credentials?**
+
+The PAT is for the GitHub API (poll, labels, comments, PRs). Git push uses
+your SSH agent or credential helper. They are separate — do not reuse one for
+the other. [Installation](Installation).
 
 **TrustedHost vs OCI?**
 
@@ -41,6 +62,8 @@ Yes — [Installation](Installation). Same daemon; you wire cron and set
 **Database?**
 
 Local state dir. JSON default; SQLite via `caduceus migrate-state --to-sqlite`.
+Note: that migration does not yet carry review sidecars — see
+[State Recovery](State-Recovery).
 
 **Two daemons?**
 

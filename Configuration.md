@@ -69,10 +69,24 @@ caduceus:
     resources: { cpus: 2.0, memory_mb: 2048, pids: 256, tmpfs_mb: 256, shm_mb: 64 }
     network: none             # none | unrestricted (never host)
     pass_env: []
+    reserved_host_disk_mb: 2048  # free-space floor; 0 disables watchdog
 ```
 
-`network: none` = loopback only; `unrestricted` = engine bridge. Host networking
-is unrepresentable. Run `caduceus doctor` before enabling.
+- `network: none` — loopback only (default).
+- `network: unrestricted` — engine bridge. Host networking
+  (`--network host`) is unrepresentable.
+- `reserved_host_disk_mb` — free-space floor in MB across state / repo /
+  OCI output filesystems (default `2048`). `0` disables the host
+  disk-pressure watchdog (no sampling, no enforcement).
+
+Digest-pin the image (`@sha256:<64 lowercase hex>`). Build the reference
+image locally from
+[`plugin-assets/worker-reference-image/`](https://github.com/barkley-assistant/caduceus/tree/main/plugin-assets/worker-reference-image),
+or use a published digest from
+`ghcr.io/barkley-assistant/caduceus-worker-reference` (released on `v*`
+tags; digest is echoed into release notes). Enforceable baseline:
+[OCI certification](https://github.com/barkley-assistant/caduceus/blob/main/docs/certification/oci-certification.md).
+Run `caduceus doctor` before enabling.
 
 ## Auto Review
 
@@ -83,6 +97,7 @@ caduceus:
     image: "registry.example.com/caduceus-worker@sha256:<64-hex>"
   auto_review:
     enabled: true
+    require_ci_pass: true     # default — wait for green CI (or no CI)
     draft_pull_requests: false
     rerun_command: "/caduceus review"
     publication_mode: update    # update | new_comment
@@ -90,8 +105,14 @@ caduceus:
       allow_fork_prs: []        # watched base repo slugs; empty = no forks
 ```
 
-TrustedHost + `auto_review.enabled: true` fails at load. Operator guide:
-[Auto Review](Auto-Review).
+- `require_ci_pass` (default `true`) admits a PR head only when combined
+  commit statuses + check runs are green, or when no CI is reported at
+  all. Pending checks defer; a failing SHA is recorded and skipped
+  until a new head or a trusted `/caduceus review`. Set
+  `require_ci_pass: false` to restore fire-on-push.
+- TrustedHost + `auto_review.enabled: true` fails at load.
+
+Operator guide: [Auto Review](Auto-Review).
 
 ## Environment variables (operator)
 
@@ -134,7 +155,9 @@ Doctor canary overrides are documented in
 | `repo_storage_root` | `<state_dir>/repos` | Mirrors / worktrees |
 | `scheduler_lease_ttl_seconds` | `60` | Tick lock TTL |
 | `worker_lease_ttl_seconds` | `600` | Worker lease TTL |
+| `scheduler_transaction_budget_ms` | `100` | Max scheduler transaction time |
 | `drain_timeout_seconds` | `30` | Graceful drain |
+| `backpressure_budget_ms` | `5000` | Wait for pool permit before PoolSaturated |
 | `circuit_failure_threshold` | `3` | Circuit breaker |
 | `circuit_backoff_seconds` | `30, 120, 600` | Circuit backoff stages |
 | `circuit_open_interval_seconds` | `1800` | Open → half-open |
@@ -142,6 +165,8 @@ Doctor canary overrides are documented in
 
 Sandbox nested fields (`engine`, `image`, `pull_policy`, `resources`, `network`,
 `pass_env`, timeouts, `reserved_host_disk_mb`) are validated when `sandbox:` is
-present. See README / OCI certification for the enforceable baseline.
+present. See
+[OCI certification](https://github.com/barkley-assistant/caduceus/blob/main/docs/certification/oci-certification.md)
+for the enforceable baseline.
 
 </details>

@@ -1,7 +1,23 @@
 # Troubleshooting
 
-Start with `<state_dir>/processor.log` and `caduceus status --json` (or `hermes
-caduceus logs` / `logs --doctor`).
+Start with `<state_dir>/processor.log` and `caduceus status --json` (or
+`hermes caduceus logs` / `logs --doctor` / `logs --run <RUN_ID>`).
+
+## Status, doctor, and logs
+
+- `caduceus status --json` — schema `7.8.0` includes issue `phases.*` and
+  zero-filled `review_phases`, live workers (including `#pr/N`), and
+  tick-in-flight when workers outlast the last completed tick.
+- `hermes caduceus doctor` — plugin checks + chained OCI doctor + tick
+  freshness (WARN past 5 min, FAIL past 30). TrustedHost → OCI WARN.
+  `--json` emits a severity envelope mirroring exit codes 0/1/2.
+- `hermes caduceus logs` — wrapper-only: last 50 lines of
+  `processor.log` by default (`--follow`, `--tail N`, `--run`,
+  `--doctor`). Binary has no log surface.
+- Chat: `/caduceus-status` for a compact verdict (same facts, shorter).
+
+Full CLI:
+[docs/cli.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md).
 
 ## Install
 
@@ -16,7 +32,8 @@ caduceus logs` / `logs --doctor`).
 
 | Symptom | Fix |
 | --- | --- |
-| `last_http_status: 401` | Refresh PAT scopes (Metadata, Contents, Issues, PRs) |
+| `last_http_status: 401` | Refresh PAT (Metadata; Contents / Issues / PRs read+write). For Auto Review CI gate also Checks + Commit statuses read |
+| Push rejected / auth failed | Configure SSH agent or credential helper — git push is **not** the PAT |
 | `next_allowed_poll_at` in future | Rate limit — wait for reset; do not bypass |
 | Concurrent tick message | Exit 0 is normal. Exit 1 on lock → check `state_dir` mode 0700 / owner |
 
@@ -35,11 +52,15 @@ Repeated same failure → read transcript, then `caduceus queue reset owner/repo
 | Symptom | Fix |
 | --- | --- |
 | Config load: Auto Review needs OCI | `executor_mode: oci` + digest-pinned `sandbox:` |
-| `doctor` UNAVAILABLE on TrustedHost | Expected until you switch to OCI |
-| Reviews not appearing | `auto_review.enabled`? doctor READY? open non-draft PRs? forks need `allow_fork_prs`; check skip events in log |
-| Stuck review | `caduceus review show owner/repo PR` |
+| `doctor` UNAVAILABLE / WARN on TrustedHost | Expected until you switch to OCI |
+| Reviews not appearing | `auto_review.enabled`? doctor READY? CI green or absent (`require_ci_pass` default true)? open non-draft PRs? forks need `allow_fork_prs`; check `review_skipped_*` in log |
+| Waiting on CI | Look for `review_skipped_ci_pending` — re-evaluated every poll |
+| Red CI skipped | `review_skipped_ci_failed` then `review_skipped_already_complete`; push new head or trusted `/caduceus review` |
+| 401/403 reading checks | PAT needs Checks + Commit statuses (classic `repo` covers both) |
+| Stuck review | `caduceus review show owner/repo PR` — mutation → `NeedsAttention` (retry cannot fix) |
 | Drafts skipped | `draft_pull_requests: true` |
 | Forks skipped | list watched **base** repo in `fork_policy.allow_fork_prs` |
+| Oversized PR | Diff > 1 MiB → `review_skipped_oversized_pr` |
 
 Full checklist: [Auto Review](Auto-Review) and
 [docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md).
@@ -78,6 +99,8 @@ configured substrings). Fix the summary/template; don't fight the filter.
   generation.
 - Terminal skips (mutation / SHA gone / PR gone / oversized) do not burn the
   normal worker retry budget.
+- Mutation violation → `NeedsAttention` with preserved worktree; retry cannot
+  fix a contract violation.
 
 ## Getting help
 
