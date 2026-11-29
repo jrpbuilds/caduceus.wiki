@@ -36,7 +36,7 @@ Repeated same failure → read transcript, then `caduceus queue reset owner/repo
 | --- | --- |
 | Config load: Auto Review needs OCI | `executor_mode: oci` + digest-pinned `sandbox:` |
 | `doctor` UNAVAILABLE on TrustedHost | Expected until you switch to OCI |
-| Reviews not appearing | `auto_review.enabled`? doctor READY? open non-draft PRs? forks need `allow_fork_prs`; CI pending/failed (`review_skipped_ci_*`); 401/403 = token missing Checks/Commit statuses read; check skip events in log |
+| Reviews not appearing | `auto_review.enabled`? doctor READY? open non-draft PRs? forks need `allow_fork_prs`; check skip events in log |
 | Stuck review | `caduceus review show owner/repo PR` |
 | Drafts skipped | `draft_pull_requests: true` |
 | Forks skipped | list watched **base** repo in `fork_policy.allow_fork_prs` |

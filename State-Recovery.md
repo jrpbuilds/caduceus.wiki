@@ -1,9 +1,7 @@
 # State Recovery
 
-**Never hand-edit** `state.json`, `state_meta.json`, `state.db`,
-`review_queue.json`, `review_state.json`, `review_history.json`,
-`review_ci_rejections.json`, claim files, or transcripts. Use CLI only so
-locks and atomic writes hold.
+**Never hand-edit** `state.json`, `state_meta.json`, `state.db`, claim files, or
+transcripts. Use CLI only so locks and atomic writes hold.
 
 Backends: JSON (default) or SQLite (`caduceus migrate-state --to-sqlite`).
 

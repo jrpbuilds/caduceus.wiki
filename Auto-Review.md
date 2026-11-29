@@ -17,7 +17,6 @@ caduceus:
     image: registry.example.com/caduceus-worker@sha256:<64-hex-digest>
   auto_review:
     enabled: true
-    # require_ci_pass: true  # default — set false for fire-on-push
 ```
 
 1. Run `caduceus doctor` (or `hermes caduceus doctor`).
@@ -33,16 +32,12 @@ Admitted when all hold:
 
 - PR open
 - Not draft (unless `draft_pull_requests: true`)
-- Head SHA not already reviewed / queued / CI-failed (unless trusted re-run)
+- Head SHA not already reviewed / queued (unless trusted re-run)
 - Not a fork, unless base repo is in `auto_review.fork_policy.allow_fork_prs`
   (quarantine clone)
-- CI green or absent when `require_ci_pass` is on (default): pending
-  defers (`review_skipped_ci_pending`); failure records the SHA
-  (`review_skipped_ci_failed`) and later polls are
-  `review_skipped_already_complete`
 
 Skips emit structured events (`review_skipped_draft`,
-`review_skipped_fork_unsupported`, `review_skipped_ci_*`, …) — not silent.
+`review_skipped_fork_unsupported`, …) — not silent.
 
 ## Sticky comment and re-runs
 
