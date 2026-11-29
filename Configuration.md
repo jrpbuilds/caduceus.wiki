@@ -84,6 +84,7 @@ caduceus:
   auto_review:
     enabled: true
     draft_pull_requests: false
+    require_ci_pass: true       # default; false = review on every push
     rerun_command: "/caduceus review"
     publication_mode: update    # update | new_comment
     fork_policy:
