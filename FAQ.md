@@ -61,8 +61,8 @@ Yes — [Installation](Installation). Same daemon; you wire cron and set
 
 **Database?**
 
-Local state dir. JSON default; SQLite via `caduceus migrate-state --to-sqlite`.
-Note: that migration does not yet carry review sidecars — see
+Local state dir. JSON default; SQLite via `caduceus migrate-state --to-sqlite`
+(issue queue, meta, and review sidecars into empty tables) — see
 [State Recovery](State-Recovery).
 
 **Two daemons?**

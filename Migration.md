@@ -69,6 +69,6 @@ supported upgrade path from a pre-2.0.0 store remains.
 
 ## Related
 
-- [State Recovery](State-Recovery) — CLI playbooks; JSON→SQLite does not
-  yet carry review sidecars.
+- [State Recovery](State-Recovery) — CLI playbooks; JSON→SQLite carries
+  the issue queue, meta, and review sidecars into empty tables.
 - [Configuration](Configuration) — removed keys fail load.

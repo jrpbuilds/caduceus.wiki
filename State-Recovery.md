@@ -64,18 +64,13 @@ clear the worker retry budget — use `queue reset`.
 
 ## JSON → SQLite warning
 
-`caduceus migrate-state --to-sqlite` imports the **issue queue only**.
-It does **not** carry JSON review sidecars
+`caduceus migrate-state --to-sqlite` imports the issue queue,
+`state_meta.json`, and the four review sidecars
 (`review_queue.json`, `review_state.json`, `review_history.json`,
-`review_ci_rejections.json`) into SQLite. After the switch the review
-store opens the SQLite backend, so the review queue can appear empty and
-`last_reviewed_head_sha` dedup context is lost (already-reviewed SHAs may
-re-admit).
-
-**Workaround:** finish or re-run in-flight reviews before switching, or
-stay on JSON until a follow-up migration carries review stores across.
-JSON files are left on disk as a validated backup of the issue queue
-only.
+`review_ci_rejections.json`) into empty SQLite tables. Non-empty review
+tables are skipped so an existing SQLite review store is not overwritten.
+JSON files stay on disk as backups. `review-claims/` stays shared across
+backends.
 
 ## JSON corruption playbook
 
