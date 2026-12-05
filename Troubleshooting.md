@@ -58,6 +58,7 @@ Repeated same failure → read transcript, then `caduceus queue reset owner/repo
 | Red CI skipped | `review_skipped_ci_failed` then `review_skipped_already_complete`; push new head or trusted `/caduceus review` |
 | 401/403 reading checks | PAT needs Checks + Commit statuses (classic `repo` covers both) |
 | Stuck review | `caduceus review show owner/repo PR` — mutation → `NeedsAttention` (retry cannot fix) |
+| Review vanished after PR merge | Default `cancel_if_merged: true` — `review_skipped_pr_gone`/`merged`, `review_cancelled_pr_merged`, or `last_publish_error: merged` on `review show`; set `cancel_if_merged: false` to publish on merge |
 | Drafts skipped | `draft_pull_requests: true` |
 | Forks skipped | list watched **base** repo in `fork_policy.allow_fork_prs` |
 | Oversized PR | Diff > 1 MiB → `review_skipped_oversized_pr` |

@@ -18,6 +18,7 @@ caduceus:
   auto_review:
     enabled: true
     # require_ci_pass: true   # default — omit, or set false for fire-on-push
+    # cancel_if_merged: true  # default — cancel reviews when the PR merges
 ```
 
 1. Run `caduceus doctor` (or `hermes caduceus doctor`).
@@ -26,6 +27,14 @@ caduceus:
 
 The `autoreview` GitHub label is reserved and **inert**. Dispatch is only
 `auto_review.enabled: true`.
+
+### Cancel on merge (default on)
+
+Closed or merged PRs are never admitted. When a PR merges **after**
+admission, `cancel_if_merged` (default `true`) cancels instead of posting
+a sticky comment — pre-dispatch quiet skip, in-flight run-scoped kill
+(`merge_poll_interval_seconds`, default `30`), and a finalize publication
+backstop. Set `cancel_if_merged: false` to restore publish-on-merge.
 
 ## Eligibility
 
@@ -133,6 +142,7 @@ Trust model:
 | CI pending forever | Stuck pending is never reviewed; check Actions / required checks |
 | CI failed SHA skipped | Push a new head, or trusted `/caduceus review` |
 | 401/403 on CI gate | PAT needs Checks + Commit statuses read |
+| Review cancelled after merge | Expected with default `cancel_if_merged`; look for `review_skipped_pr_gone` reason `merged`, `review_cancelled_pr_merged`, or `last_publish_error: merged` |
 | Stuck review | `review show owner/repo PR` — mutation → `NeedsAttention` |
 | Oversized PR | Diff > 1 MiB → `review_skipped_oversized_pr` (no retry burn) |
 | Forks skipped | list base repo in `allow_fork_prs` |

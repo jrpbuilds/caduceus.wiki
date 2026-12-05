@@ -98,6 +98,8 @@ caduceus:
   auto_review:
     enabled: true
     require_ci_pass: true     # default — wait for green CI (or no CI)
+    cancel_if_merged: true    # default — cancel reviews when the PR merges
+    merge_poll_interval_seconds: 30  # in-flight merge watcher; must be > 0
     draft_pull_requests: false
     rerun_command: "/caduceus review"
     publication_mode: update    # update | new_comment
@@ -110,6 +112,9 @@ caduceus:
   all. Pending checks defer; a failing SHA is recorded and skipped
   until a new head or a trusted `/caduceus review`. Set
   `require_ci_pass: false` to restore fire-on-push.
+- `cancel_if_merged` (default `true`) quietly skips or cancels a review
+  when its PR merges after admission (pre-dispatch, in-flight watcher,
+  finalize backstop). Set `false` to restore publish-on-merge.
 - TrustedHost + `auto_review.enabled: true` fails at load.
 
 Operator guide: [Auto Review](Auto-Review).
