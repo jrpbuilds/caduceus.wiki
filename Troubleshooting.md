@@ -17,7 +17,7 @@ Start with `<state_dir>/processor.log` and `caduceus status --json` (or
 - Chat: `/caduceus-status` for a compact verdict (same facts, shorter).
 
 Full CLI:
-[docs/cli.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md).
+[docs/cli.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/cli.md).
 
 ## Install
 
@@ -63,7 +63,7 @@ Repeated same failure → read transcript, then `caduceus queue reset owner/repo
 | Oversized PR | Diff > 1 MiB → `review_skipped_oversized_pr` |
 
 Full checklist: [Auto Review](Auto-Review) and
-[docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md).
+[docs/auto-review.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/auto-review.md).
 
 ## Worker / bridge
 

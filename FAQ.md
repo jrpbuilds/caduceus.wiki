@@ -95,5 +95,5 @@ code work and Auto Review for PRs. [Migration](Migration).
 
 **Contribute / security?**
 
-[CONTRIBUTING.md](https://github.com/barkley-assistant/caduceus/blob/main/CONTRIBUTING.md),
-[SECURITY.md](https://github.com/barkley-assistant/caduceus/blob/main/SECURITY.md).
+[CONTRIBUTING.md](https://github.com/jrpbuilds/caduceus/blob/main/CONTRIBUTING.md),
+[SECURITY.md](https://github.com/jrpbuilds/caduceus/blob/main/SECURITY.md).

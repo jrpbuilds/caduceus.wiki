@@ -81,11 +81,11 @@ caduceus:
 
 Digest-pin the image (`@sha256:<64 lowercase hex>`). Build the reference
 image locally from
-[`plugin-assets/worker-reference-image/`](https://github.com/barkley-assistant/caduceus/tree/main/plugin-assets/worker-reference-image),
+[`plugin-assets/worker-reference-image/`](https://github.com/jrpbuilds/caduceus/tree/main/plugin-assets/worker-reference-image),
 or use a published digest from
-`ghcr.io/barkley-assistant/caduceus-worker-reference` (released on `v*`
+`ghcr.io/jrpbuilds/caduceus-worker-reference` (released on `v*`
 tags; digest is echoed into release notes). Enforceable baseline:
-[OCI certification](https://github.com/barkley-assistant/caduceus/blob/main/docs/certification/oci-certification.md).
+[OCI certification](https://github.com/jrpbuilds/caduceus/blob/main/docs/certification/oci-certification.md).
 Run `caduceus doctor` before enabling.
 
 ## Auto Review
@@ -124,7 +124,7 @@ Operator guide: [Auto Review](Auto-Review).
 | `CADUCEUS_GITHUB_TOKEN` / `GITHUB_TOKEN` | API token (after config) |
 
 Doctor canary overrides are documented in
-[docs/cli.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md).
+[docs/cli.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/cli.md).
 
 <details>
 <summary><strong>Reference — fields you rarely touch</strong></summary>
@@ -166,7 +166,7 @@ Doctor canary overrides are documented in
 Sandbox nested fields (`engine`, `image`, `pull_policy`, `resources`, `network`,
 `pass_env`, timeouts, `reserved_host_disk_mb`) are validated when `sandbox:` is
 present. See
-[OCI certification](https://github.com/barkley-assistant/caduceus/blob/main/docs/certification/oci-certification.md)
+[OCI certification](https://github.com/jrpbuilds/caduceus/blob/main/docs/certification/oci-certification.md)
 for the enforceable baseline.
 
 </details>

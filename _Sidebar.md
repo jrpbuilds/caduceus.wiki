@@ -8,4 +8,4 @@
 - [[State-Recovery]] — CLI recovery playbooks
 - [[Troubleshooting]] — symptom → fix
 - [[FAQ]] — short answers
-- [[Migration]] — v2.0.0 / Investigation / schema-10
+- [[Migration]] — Investigation removal / schema-10

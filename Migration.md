@@ -1,9 +1,9 @@
 # Migration
 
-Operator summary for upgrading into Caduceus **2.0.0** (Auto Review + code
-tickets only; Investigation removed). Full detail:
-[docs/migration.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/migration.md),
-[docs/release-notes.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/release-notes.md).
+Operator summary of the v2.0.0 Investigation removal (Auto Review and code
+tickets only). Later 2.x releases do not repeat this migration. Full detail:
+[docs/migration.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/migration.md),
+[docs/release-notes.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/release-notes.md).
 
 ## Labels today
 
@@ -16,7 +16,7 @@ tickets only; Investigation removed). Full detail:
 Legacy emoji `🤖 auto-fix` still remaps at config load to `autofix`. Re-label
 open issues to the canonical name.
 
-## Before upgrading to v2.0.0
+## Before the Investigation-removal upgrade
 
 1. Stop the daemon.
 2. `caduceus queue show` — note `investigation` rows (they will be terminated
@@ -46,7 +46,7 @@ Startup reconcile terminates and archives non-terminal investigation rows:
 ### Direct pre-1.0.0 → 2.0.0
 
 Same first-open reconcile as above. You do not need to stop at a 1.0.0-era
-binary. See [docs/migration.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/migration.md)
+binary. See [docs/migration.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/migration.md)
 for the 1.0.0-era deprecation path if you are mid-upgrade there.
 
 ### Schema 10

@@ -4,7 +4,7 @@ PR review half of Caduceus. Polls open PRs, admits new head SHAs, runs an
 isolated OCI worker, publishes one sticky PASS/FAIL comment per PR.
 
 Deep reference (in-repo):
-[docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md).
+[docs/auto-review.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/auto-review.md).
 
 ## Enable
 
@@ -122,7 +122,7 @@ auto_review:
 ```
 
 Trust model:
-[fork-trust-posture.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/security/fork-trust-posture.md).
+[fork-trust-posture.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/security/fork-trust-posture.md).
 
 ## Troubleshooting
 
@@ -138,4 +138,4 @@ Trust model:
 | Forks skipped | list base repo in `allow_fork_prs` |
 
 More: [Troubleshooting](Troubleshooting),
-[docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md).
+[docs/auto-review.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/auto-review.md).

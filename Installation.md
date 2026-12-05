@@ -27,7 +27,7 @@ helper. Configure both; do not reuse one for the other.
 ## Path 1: Hermes plugin
 
 ```bash
-hermes plugins install barkley-assistant/caduceus --enable
+hermes plugins install jrpbuilds/caduceus --enable
 hermes caduceus setup          # build binary, seed bridge
 hermes caduceus cron-install   # ~2-minute no-agent job
 hermes caduceus status
@@ -42,7 +42,7 @@ hermes caduceus doctor         # install + OCI readiness + tick freshness
 - **`doctor`** — plugin health, chained OCI readiness
   (`caduceus doctor --json --skip-canary`), and tick freshness. TrustedHost
   boxes report OCI as WARN (checks did not run). Canary flags/env:
-  [docs/cli.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md).
+  [docs/cli.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/cli.md).
 
 ### Update
 
@@ -63,7 +63,7 @@ State, bridge, config, and repos survive.
 ## Path 2: Standalone
 
 ```bash
-git clone https://github.com/barkley-assistant/caduceus
+git clone https://github.com/jrpbuilds/caduceus
 cd caduceus
 cargo build --release --locked
 install -m 0755 target/release/caduceus ~/.local/bin/caduceus
@@ -80,7 +80,7 @@ Auto Review (and OCI ticket workers) need a digest-pinned
 `sandbox.image`. Options:
 
 1. **Build locally** from
-   [`plugin-assets/worker-reference-image/`](https://github.com/barkley-assistant/caduceus/tree/main/plugin-assets/worker-reference-image):
+   [`plugin-assets/worker-reference-image/`](https://github.com/jrpbuilds/caduceus/tree/main/plugin-assets/worker-reference-image):
 
    ```bash
    docker build --pull \
@@ -91,12 +91,12 @@ Auto Review (and OCI ticket workers) need a digest-pinned
    ```
 
 2. **Published releases** — on `v*` tags the release workflow pushes
-   `ghcr.io/barkley-assistant/caduceus-worker-reference:vX.Y.Z` (and
+   `ghcr.io/jrpbuilds/caduceus-worker-reference:X.Y.Z` (and
    `latest`) with provenance; the digest is echoed into the workflow
    summary and release notes. Pin that digest in config.
 
 Baseline and certification:
-[OCI certification](https://github.com/barkley-assistant/caduceus/blob/main/docs/certification/oci-certification.md).
+[OCI certification](https://github.com/jrpbuilds/caduceus/blob/main/docs/certification/oci-certification.md).
 
 ## Cron contract
 

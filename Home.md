@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://github.com/barkley-assistant/caduceus/raw/main/caduceus-logo.webp" width="360" alt="Caduceus">
+  <img src="https://github.com/jrpbuilds/caduceus/raw/main/caduceus-logo.webp" width="360" alt="Caduceus">
 </p>
 
 # Caduceus
@@ -22,7 +22,7 @@ separate — see [Installation](Installation)).
 ## Get it running
 
 ```bash
-hermes plugins install barkley-assistant/caduceus --enable
+hermes plugins install jrpbuilds/caduceus --enable
 hermes caduceus setup
 hermes caduceus cron-install
 hermes caduceus status
@@ -40,7 +40,7 @@ Full paths (including standalone): [Installation](Installation).
   four queue actions.
 
 CLI depth:
-[docs/cli.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md).
+[docs/cli.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/cli.md).
 
 > **The one rule**
 >
@@ -61,9 +61,9 @@ CLI depth:
 | [Migration](Migration) | Investigation removal, schema-10, labels |
 
 In-repo depth:
-[CLI](https://github.com/barkley-assistant/caduceus/blob/main/docs/cli.md),
-[Auto Review](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md),
-[Migration](https://github.com/barkley-assistant/caduceus/blob/main/docs/migration.md).
+[CLI](https://github.com/jrpbuilds/caduceus/blob/main/docs/cli.md),
+[Auto Review](https://github.com/jrpbuilds/caduceus/blob/main/docs/auto-review.md),
+[Migration](https://github.com/jrpbuilds/caduceus/blob/main/docs/migration.md).
 
 ## What Caduceus is not
 

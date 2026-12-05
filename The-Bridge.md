@@ -63,7 +63,7 @@ Inside an OCI worker there are exactly three writable locations:
 
 Every other path is read-only or inaccessible. Do not depend on writing
 elsewhere. Normative detail:
-[`src/worker/worker_contract.rs`](https://github.com/barkley-assistant/caduceus/blob/main/src/worker/worker_contract.rs).
+[`src/worker/worker_contract.rs`](https://github.com/jrpbuilds/caduceus/blob/main/src/worker/worker_contract.rs).
 
 ## Issue result (`worker-result.json`)
 
@@ -91,7 +91,7 @@ Validation (daemon rejects otherwise):
 PR path requires a review-shaped document (schema enforced by the
 daemon): `schema_version`, execution `status`, and (on success)
 `review.verdict` / findings. File capped at **4 MiB**. See
-[docs/auto-review.md](https://github.com/barkley-assistant/caduceus/blob/main/docs/auto-review.md)
+[docs/auto-review.md](https://github.com/jrpbuilds/caduceus/blob/main/docs/auto-review.md)
 and `src/worker/review_prompt.rs`.
 
 **No issue-path fallback:** a missing result file on the PR path is an
